@@ -423,7 +423,7 @@ Thus, so far we have used our custom autograd framework to build a deep clusteri
 <br/><br/>
 We will conclude this post by implementing another problem related to clustering, from scratch that uses our autograd framework but a different distance metric other than the euclidean distances between points. The problem is more relevant for time series clustering.
 <br/><br/>
-Given different time series possibly of different lengths which are not time aligned, the problem is to find the similarities between each pair or series or cluster them. Given that they need not have same lengths, thus we cannot use euclidean distance or cosine similarities for comparing time series against each other or with centroids. Such problems exists for time series corresponding to voice recognition, wave patterns for searching similar songs, financial data for different stock markets etc. The distance metric used to solve such problems is known as `Dynamic Time Warping` or `DTW`.
+Given different time series possibly of different lengths which are not time aligned, the problem is to find the similarities between each pair of series or cluster them. Given that they need not have same lengths, thus we cannot use euclidean distance or cosine similarities for comparing time series against each other or with centroids. Such problems exists for time series corresponding to voice recognition, wave patterns for searching similar songs, financial data for different stock markets etc. The distance metric used to solve such problems is known as `Dynamic Time Warping` or `DTW`.
 <br/><br/>
 The idea behind DTW is pretty simple and is similar to `Levenshtein Distance` algorithm for string similarity and is similarly solved using Dynamic Programming approach. Here is a simple Python implementation for DTW:
 <br/><br/>
@@ -434,17 +434,15 @@ def dtw_distance(ser_1:np.ndarray, ser_2:np.ndarray):
     """
     n = ser_1.shape[0]
     m = ser_2.shape[0]
-    d = np.zeros((n+1, m+1))
 
+    d = np.ones((n+1, m+1))*float("Inf")
     d[0,0] = 0
-    d[0,1:] = float("Inf")
-    d[1:,0] = float("Inf")
 
     for i in range(1, n+1):
         for j in range(1, m+1):
             x, y = i-1, j-1
             g = (ser_1[x-1]-ser_2[y-1])**2
-            d[i,j] = g + min(d[x-1,y-1], d[x-1,y], d[x,y-1])
+            d[i,j] = g + min(d[i-1,j-1], d[i-1,j], d[i,j-1])
 
     return d[n,m]
 
@@ -461,5 +459,38 @@ ser_1 = get_ts(n=1000)
 ser_2 = get_ts(n=2000)
 
 print(dtw_distance(ser_1, ser_2))
+```
+<br/><br/>
+Hard minimum is not differentiable everywhere. The original DTW algorithm is thus modified to use a soft-minimum operator instead of hard-minimum as in the above code. This is a critical change required for learning cluster centers using a gradient descent algorithm.
+<br/><br/>
+```python
+def dtw_distance(ser_1:np.ndarray, ser_2:np.ndarray):
+    """
+    DTW distance between ser_1 and ser_2
+    """
+
+    # Low values for gamma converges towards hard-minimum while higher values leads to balanced distribution.
+    gamma = 1e-5
+
+    n = ser_1.shape[0]
+    m = ser_2.shape[0]
+    d = np.ones((n+1, m+1))*float("Inf")
+    d[0,0] = 0
+
+    for i in range(1, n+1):
+        for j in range(1, m+1):
+            x, y = i-1, j-1
+            g = (ser_1[x-1]-ser_2[y-1])**2
+
+            h0 = np.exp(-d[i-1,j-1]/gamma)
+            h1 = np.exp(-d[i,j-1]/gamma)
+            h2 = np.exp(-d[i-1,j]/gamma)
+
+            # small constant added to log to avoid NaN.
+            h3 = -gamma*np.log(h0 + h1 + h2 + 1e-10)
+
+            d[i,j] = g + h3
+
+    return d[n,m]
 ```
 <br/><br/>
