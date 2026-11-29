@@ -461,7 +461,11 @@ ser_2 = get_ts(n=2000)
 print(dtw_distance(ser_1, ser_2))
 ```
 <br/><br/>
-Hard minimum is not differentiable everywhere. The original DTW algorithm is thus modified to use a soft-minimum operator instead of hard-minimum as in the above code. This is a critical change required for learning cluster centers using a gradient descent algorithm.
+Hard minimum is not differentiable everywhere. The original DTW algorithm is thus modified to use a soft-minimum operator instead of hard-minimum as in the above code. This is a critical change required for learning cluster centers using a gradient descent algorithm. The algorithm is known as the soft-DTW algorithm.
+<br/><br/>
+![kmeans1](/docs/assets/kmeans11.png)
+<br/><br/>
+Updating the above Python implementation with `soft-DTW`:
 <br/><br/>
 ```python
 def dtw_distance(ser_1:np.ndarray, ser_2:np.ndarray):
@@ -490,6 +494,43 @@ def dtw_distance(ser_1:np.ndarray, ser_2:np.ndarray):
             h3 = -gamma*np.log(h0 + h1 + h2 + 1e-10)
 
             d[i,j] = g + h3
+
+    return d[n,m]
+```
+<br/><br/>
+Re-writing the above soft-DTW implementation in-terms of the custom autograd operations defined in our earlier posts, we have the following:
+<br/><br/>
+```python
+def dtw_distance_node(ser_1:np.ndarray, ser_2:np.ndarray):
+    """
+    Soft-DTW implementation in terms of autograd operations
+    """
+
+    gamma = 1e-5
+
+    n = ser_1.shape[0]
+    m = ser_2.shape[0]
+
+    d = np.array([[constant_node(1e100) for _ in range(m+1)] for _ in range(n+1)], dtype=np.object_)
+    d[0,0] = constant_node(0.0)
+
+    u = constant_node(-1.0/gamma)
+    v = constant_node(-gamma)
+    h = np.array([[constant_node(0.0) for _ in range(m+1)] for _ in range(n+1)], dtype=np.object_)
+    h[0,0] = constant_node(1.0)
+
+    for i in range(1, n+1):
+        for j in range(1, m+1):
+            x, y = i-1, j-1
+            g0 = sub_node(ser_1[x-1], ser_2[y-1])
+            g1 = prod_node(g0, g0)
+
+            h0 = sum_node(h[i-1,j-1], h[i-1,j])
+            h1 = sum_node(h0, h[i,j-1])
+            h2 = log_node(h1)
+            h3 = prod_node(v, h2)
+            d[i,j] = sum_node(g1, h3)
+            h[i,j] = exp_node(prod_node(d[i,j], u))
 
     return d[n,m]
 ```
