@@ -166,7 +166,7 @@ The loss function is composed of two terms:
 1. reconstruction loss from input vectors and decoder outputs
 2. k-means loss same as before.
 ```
-<br/>
+<br/><br/>
 Note that the gradients of the loss w.r.t. the centroids is similar as before, but instead of the original inputs, now the centroids are computed as means over the reduced representations and still do not require gradient descent to compute given the encoder weights. Thus, the centroids can be learnt without the backpropagation.
 <br/><br/>
 ![kmeans1](/docs/assets/kmeans9.png)
