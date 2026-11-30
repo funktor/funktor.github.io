@@ -465,7 +465,7 @@ Hard minimum is not differentiable everywhere. The original DTW algorithm is thu
 <br/><br/>
 ![kmeans1](/docs/assets/kmeans11.png)
 <br/><br/>
-Apart from the change from hard minimum to soft-DTW for differentiability requirements, another important caveat of the above implementation is that currently if the two series/sequence are very long, then two points which are located very far away with respect to each other along the time axis can be matched. In order to avoid such a situation, usually a matching window `W` is implemented such that two points belonging to the two series cannot be matched if they are separated by more than `W` time-steps.
+Apart from the change from hard minimum to soft-DTW for differentiability requirements, another important caveat of the above implementation is that currently if the two series/sequence are very long, then two events which are located very far away with respect to each other along the time axis can be matched. In order to avoid such a situation, usually a matching window `W` is implemented such that two points belonging to the two series cannot be matched if they are separated by more than `W` time-steps.
 <br/><br/>
 Updating the above Python implementation with `soft-DTW` and the matching window:
 <br/><br/>
@@ -591,5 +591,89 @@ def get_initial_centroids(inp:list[np.ndarray], k:int):
         centroid_indices += [non_centroid_indices[p]]
 
     return [inp[i] for i in centroid_indices]
+```
+<br/><br/>
+Note that earlier the euclidean distance metric computation was `O(D)` where D was the dimension for each vector, whereas now the time complexity is `O(D^2)` where D is an average dimension for the time series vectors. Usually time series are longer in length (~`O(10^3)` to `O(10^4)`) than embedding vectors we had used for our earlier K-Means clustering example, which means that our approach is not very scalable for long and lots of such time series. Moreover, the calculation for DTW cannot be easily parallelised with multiple cores as its a recursion problem.
+<br/><br/>
+Coming to implementing the training module for the above. The learning uses the custom autograd framework we wrote earlier and which is also shared as a gist.
+```python
+nn_context.init()
+
+n = 100
+k = 5
+
+# generate random time series with variable lengths in [4,32]
+inp = [get_ts(random.randint(4, 32)) for _ in range(n)]
+
+# get initial centroids using K-Means++
+z = get_initial_centroids(inp, k)
+
+# input time series nodes
+inp_nodes = [np.array([constant_node(inp[i][j]) for j in range(len(inp[i]))], dtype=np.object_) for i in range(n)]
+
+# centroids to learn
+z_nodes = [np.array([param_node() for _ in range(len(z[i]))], dtype=np.object_) for i in range(k)]
+
+# assignments of time series to clusters
+f_nodes = np.array([[constant_node(0.0) for _ in range(k)] for _ in range(n)], dtype=np.object_)
+
+# distance nodes
+distance_nodes = np.array([[None for _ in range(k)] for _ in range(n)], dtype=np.object_)
+
+param_values = []
+for i in range(k):
+    for j in range(len(z[i])):
+        param_values += [z[i][j]]
+
+# compute the distance of each time series to the cluster centroids.
+for i in range(n):
+    for j in range(k):
+        distance_nodes[i,j] = dtw_distance_node(inp_nodes[i], z_nodes[j])
+
+# compute the cost of assignments of time series to clusters.
+cost_node = constant_node(0.0)
+for i in range(n):
+    for j in range(k):
+        cost_node = sum_node(cost_node, prod_node(f_nodes[i,j], distance_nodes[i,j]))
+
+for iter in range(1000):
+    nn_context.reset_cache()
+
+    # compute the distances.
+    dist = np.zeros((n, k), dtype=np.object_)
+    for i in range(n):
+        for j in range(k):
+            dist[i,j] = distance_nodes[i,j].forward(param_values)
+
+    # assign the cluster labels based on distances
+    f = (dist == dist.min(axis=1, keepdims=True)).astype(int)
+    for i in range(n):
+        for j in range(k):
+            f_nodes[i,j].value = f[i,j]
+
+    # Run optimization to find the best centroids that minimizes the cost given same assignment.
+    optim = AdamOptim(num_params=nn_context.num_params, learning_rate=1e-3)
+    prev_loss = float("Inf")
+    increasing_loss_counts = 0
+
+    for iter_2 in range(1000):
+        nn_context.reset_cache()
+
+        loss = cost_node.forward(param_values)
+        print(f"Loss at epoch={iter},{iter_2} : {loss}")
+
+        grads = cost_node.backward()[0]
+        param_values = optim.optimize(param_values, grads)
+
+        # break loop if either the loss increases more than 3 times in a row or the change of loss is less that 0.01%
+        if loss > prev_loss:
+            increasing_loss_counts += 1
+        else:
+            increasing_loss_counts = 0
+
+        if increasing_loss_counts >= 3 or (iter_2 > 0 and abs(loss-prev_loss)/(abs(prev_loss) + 1e-10) < 0.0001):
+            break
+
+        prev_loss = loss
 ```
 <br/><br/>
