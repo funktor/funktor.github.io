@@ -1,7 +1,7 @@
 ---
 layout: post
 title:  "Unnecessarily complicating K-Means..."
-date:   2026-11-30 18:50:11 +0530
+date:   2026-11-29 18:50:11 +0530
 categories: ml
 ---
 K-Means is probably one of the first standard ML algorithm that an ML engineer learns to implement from scratch. Although K-Means is a very simple and straightforward algorithm to implement but it has a wide range of applicability across different ML related domains such as customer segmentation and churn prediction in marketing, image segmentation in computer vision, grouping similar users and products in recommendation systems and so on. 
@@ -521,11 +521,6 @@ Note that earlier the euclidean distance metric computation was `O(D)` where D w
 Introduction of the matching window W improves the run-time performance as the search happens over a shorter window. The updated time complexity for DTW with matching window is `O(D*W)`. Coming to implementing the training module for the above. The learning uses the custom autograd framework we wrote earlier.
 <br/><br/>
 ```python
-nn_context.init()
-
-n = 100
-k = 5
-
 def get_model(inp:list[np.ndarray], n:int, k:int):
     """
     Define the model, and return the required nodes
@@ -550,8 +545,15 @@ def get_model(inp:list[np.ndarray], n:int, k:int):
             cost_node = sum_node(cost_node, prod_node(f_nodes[i,j], distance_nodes[i,j]))
 
     return distance_nodes, cost_node
+```
+<br/><br/>
+Following training module gets the model nodes from the above function and runs the training.
+<br/><br/>
+```python
+nn_context.init()
 
-
+n = 100
+k = 5
 
 # generate random time series with variable lengths in [4,32]
 inp = [get_ts(random.randint(4, 32)) for _ in range(n)]
@@ -564,6 +566,9 @@ param_values = []
 for i in range(k):
     for j in range(len(z[i])):
         param_values += [z[i][j]]
+
+# get the model nodes
+distance_nodes, cost_node = get_model(inp, n, k)
 
 # run the training iterations.
 for iter in range(1000):
