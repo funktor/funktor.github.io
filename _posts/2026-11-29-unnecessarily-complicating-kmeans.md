@@ -155,15 +155,19 @@ Complicating the problem and the loss function a bit here. The next problem deal
 <br/><br/>
 The idea is to learn reduced dimension representations for the input vectors that would be optimized for the clustering problem i.e. learn the embeddings such that the points in the reduced dimension are better clustered around their centroids.
 <br/><br/>
-If we learn the embeddings separately, it may happen that the points in reduced dimension are "scattered everywhere". But learning the embeddings and the clusters jointly avoids this problem. A lot of problems require reducing the dimensionality of data e.g. high dimensional data (lots of features), sparse vectors etc. 
+If we learn the embeddings separately, it may happen that the points in reduced dimension are "scattered everywhere". But learning the embeddings and the clusters jointly avoids this problem. A lot of problems require reducing the dimensionality of data e.g. high dimensional data (lots of features), correlated features, sparse vectors etc. 
 <br/><br/>
-Learning the reduced representation through `PCA` or `SVD` does not optimize the downstream problem of clustering or classification. 
+Learning the reduced representation through only `PCA` or `SVD` does not optimize the downstream problem of clustering or classification. 
 <br/><br/>
 ![kmeans1](/docs/assets/kmeans8.png)
 <br/><br/>
-The loss function is composed of two terms 1. reconstruction loss from input vectors and decoder outputs 2. k-means loss same as before.
-<br/><br/>
-Note that the gradients of the loss w.r.t. the centroids is similar as before, but instead of the original inputs, now the centroids are computed as means over the reduced representations and still do not require gradient descent to compute given the encoder weights. Thus, the centroids can be learnt without backpropagation.
+The loss function is composed of two terms:
+```
+1. reconstruction loss from input vectors and decoder outputs
+2. k-means loss same as before.
+```
+<br/>
+Note that the gradients of the loss w.r.t. the centroids is similar as before, but instead of the original inputs, now the centroids are computed as means over the reduced representations and still do not require gradient descent to compute given the encoder weights. Thus, the centroids can be learnt without the backpropagation.
 <br/><br/>
 ![kmeans1](/docs/assets/kmeans9.png)
 <br/><br/>
@@ -438,7 +442,9 @@ Hard minimum is not `differentiable` everywhere. The original DTW algorithm is t
 <br/><br/>
 ![kmeans1](/docs/assets/kmeans11.png)
 <br/><br/>
-Apart from the change from hard minimum to soft-DTW for differentiability requirements, another important caveat of the above implementation is that currently if the two series/sequence are very long, then two events which are located very far away with respect to each other along the time axis can be matched. In order to avoid such a situation, usually a matching window `W` is implemented such that two events belonging to the two series cannot be matched if they are separated by more than `W` time-steps.
+Apart from the change from hard minimum to soft-DTW for differentiability requirements, another important caveat of the above implementation is that currently if the two series/sequence are very long, then two events which are located very far away with respect to each other along the time axis can be matched. 
+<br/><br/>
+In order to avoid such a situation, usually a matching window `W` is implemented such that two events belonging to the two series cannot be matched if they are separated by more than `W` time-steps.
 <br/><br/>
 Updating the above Python implementation with `soft-DTW` and the matching window:
 <br/><br/>
@@ -490,15 +496,20 @@ def dtw_distance_node(ser_1:np.ndarray, ser_2:np.ndarray):
 
     u = constant_node(-1.0/gamma)
     v = constant_node(-gamma)
+
+    # h[i,j] = exp(-d[i,j]/gamma)
     h = np.array([[constant_node(0.0) for _ in range(m+1)] for _ in range(n+1)], dtype=np.object_)
     h[0,0] = constant_node(1.0)
 
     for i in range(1, n+1):
         for j in range(max(1, i-window), min(m+1, i+window)):
             x, y = i-1, j-1
+
+            # g1 = (ser_1[x-1], ser_2[y-1])**2
             g0 = sub_node(ser_1[x-1], ser_2[y-1])
             g1 = prod_node(g0, g0)
 
+            # h1 = exp(-d[i-1,j-1]/gamma) + exp(-d[i-1,j]/gamma) + exp(-d[i,j-1]/gamma)
             h0 = sum_node(h[i-1,j-1], h[i-1,j])
             h1 = sum_node(h0, h[i,j-1])
             h2 = log_node(h1)
@@ -506,6 +517,7 @@ def dtw_distance_node(ser_1:np.ndarray, ser_2:np.ndarray):
             d[i,j] = sum_node(g1, h3)
             h[i,j] = exp_node(prod_node(d[i,j], u))
 
+    # if the 2 series have very different lengths, then it may not be possible to align the last events from each series.
     return d[min(n, m+window), min(m, n+window)]
 ```
 <br/><br/>
@@ -566,6 +578,9 @@ def get_model(inp:list[np.ndarray], n:int, k:int):
 Following training module gets the model nodes from the above function and runs the training.
 <br/><br/>
 ```python
+"""
+Training module for soft-DTW.
+"""
 nn_context.init()
 
 n = 100
@@ -596,16 +611,17 @@ for iter in range(1000):
         for j in range(k):
             dist[i,j] = distance_nodes[i,j].forward(param_values)
 
-    # assign the cluster labels based on distances
+    # assign the cluster labels based on computed distances.
+    # The values are re-assigned in each iteration of outer loop.
     f = (dist == dist.min(axis=1, keepdims=True)).astype(int)
     for i in range(n):
         for j in range(k):
             f_nodes[i,j].value = f[i,j]
 
-    # Run optimization to find the best centroids that minimizes the cost given same assignment.
+    # Run optimization to find the best centroids that minimizes the cost given the same assignment.
     optim = AdamOptim(num_params=nn_context.num_params, learning_rate=1e-3)
 
-    prev_loss = float("Inf")
+    prev_loss = 1e100
     increasing_loss_counts = 0
 
     for iter_sub in range(1000):
@@ -624,7 +640,7 @@ for iter in range(1000):
         else:
             increasing_loss_counts = 0
 
-        if increasing_loss_counts >= 3 or (iter_sub > 0 and abs(loss-prev_loss)/(abs(prev_loss) + 1e-10) < 0.0001):
+        if increasing_loss_counts >= 3 or abs(loss-prev_loss)/(abs(prev_loss) + 1e-10) < 0.0001:
             break
 
         prev_loss = loss
