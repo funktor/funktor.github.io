@@ -540,3 +540,56 @@ After implementing the DTW distance for the distance metric, the updated cost fu
 <br/><br/>
 ![kmeans1](/docs/assets/kmeans12.png)
 <br/><br/>
+As before, the variables `f[i,k]` are the assignment indicators i.e. `f[i,k]=1` if point `i` belongs to cluster `k` else `f[i,k]=0`. The earlier K-Means++ implementation is also updated to use the DTW metric instead of the euclidean distance metric.
+<br/><br/>
+```python
+def get_initial_centroids(inp:list[np.ndarray], k:int):
+    """
+    Get initial centroids using K-Means++
+    """
+    n = len(inp)
+    centroid_indices = []
+
+    # select 1st point randomly
+    centroid_indices += [random.randint(0, n-1)]
+
+    while len(centroid_indices) < k:
+        # select next centroids from remaining points
+        non_centroid_indices = list(set(list(range(n)))-set(centroid_indices))
+        centroids = [inp[i] for i in centroid_indices]
+        inp_h = [inp[i] for i in non_centroid_indices]
+
+        p = len(inp_h)
+        q = len(centroids)
+
+        # find the minimum distance of each point to any cluster using soft-DTW distance.
+        d = np.zeros((p, q))
+        for i in range(p):
+            for j in range(q):
+                d[i,j] = dtw_distance(inp[i], centroids[j])
+
+        min_distances = np.min(d, axis=1).reshape((d.shape[0],))
+        sum_min_distances = np.sum(min_distances)
+        min_distances = min_distances/sum_min_distances
+        dc = np.cumsum(min_distances)
+
+        # sample uniformly from the distribution of the distances. Higher min distances has higher probabilities of getting sampled.
+        u = random.uniform(0.0, 1.0)
+        l,r = 0, dc.shape[0]-1
+        p = -1
+        while l <= r:
+            m = int((l+r)/2)
+            if u <= dc[m]:
+                p = m
+                r = m-1
+            else:
+                l = m+1
+
+        if p == -1:
+            break
+
+        centroid_indices += [non_centroid_indices[p]]
+
+    return [inp[i] for i in centroid_indices]
+```
+<br/><br/>
