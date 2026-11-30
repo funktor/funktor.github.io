@@ -151,17 +151,25 @@ def get_initial_centroids(inp:np.ndarray, k:int):
 <br/><br/>
 Note that the training did not go through the usual gradient descent or other such optimization routines as we saw in our earlier posts. This is because we could analytically solve for `Z(k)` by setting the derivative of the loss w.r.t. `Z(k)` to 0.
 <br/><br/>
-Complicating the problem and the loss function a bit here. The next problem deals with `Deep Clustering Networks`. The idea is to learn reduced dimension representations for the input vectors that would be optimized for the clustering problem i.e. learn the embeddings such that the points in the reduced dimension are better clustered around their centroids.
+Complicating the problem and the loss function a bit here. The next problem deals with `Deep Clustering Networks`. 
 <br/><br/>
-If we learn the embeddings separately, it may happen that the points in reduced dimension are "scattered everywhere". But learning the embeddings and the clusters jointly avoids this problem. A lot of problems require reducing the dimensionality of data e.g. high dimensional data (lots of features), sparse vectors etc. Learning the reduced representation through `PCA` or `SVD` does not optimize the downstream problem of clustering or classification. 
+The idea is to learn reduced dimension representations for the input vectors that would be optimized for the clustering problem i.e. learn the embeddings such that the points in the reduced dimension are better clustered around their centroids.
+<br/><br/>
+If we learn the embeddings separately, it may happen that the points in reduced dimension are "scattered everywhere". But learning the embeddings and the clusters jointly avoids this problem. A lot of problems require reducing the dimensionality of data e.g. high dimensional data (lots of features), sparse vectors etc. 
+<br/><br/>
+Learning the reduced representation through `PCA` or `SVD` does not optimize the downstream problem of clustering or classification. 
 <br/><br/>
 ![kmeans1](/docs/assets/kmeans8.png)
 <br/><br/>
-The loss function is composed of two terms 1. reconstruction loss from input vectors and decoder outputs 2. k-means loss same as before. Note that the gradients of the loss w.r.t. the centroids is similar as before, but instead of the original inputs, now the centroids are computed as means over the reduced representations and still do not require gradient descent to compute given the encoder weights. Thus, the centroids can be learnt without backpropagation.
+The loss function is composed of two terms 1. reconstruction loss from input vectors and decoder outputs 2. k-means loss same as before.
+<br/><br/>
+Note that the gradients of the loss w.r.t. the centroids is similar as before, but instead of the original inputs, now the centroids are computed as means over the reduced representations and still do not require gradient descent to compute given the encoder weights. Thus, the centroids can be learnt without backpropagation.
 <br/><br/>
 ![kmeans1](/docs/assets/kmeans9.png)
 <br/><br/>
-A common strategy to train such a network is to pre-train the encoder-decoder network first and then fine-tune the encoder-decoder weights based on the centroids. Implementing the training using our autograd framework written in earlier posts for tensors. The full set of forward and backward operators are shared in [this gist](https://gist.github.com/funktor/729fc09db41a3db736729840b3a2dc11). The optimizer used during our training is the Adam optimizer. Here is a simple NumPy based implementation for our custom training framework:
+A common strategy to train such a network is to pre-train the encoder-decoder network first and then fine-tune the encoder-decoder weights based on the centroids. Implementing the training using our autograd framework written in earlier posts for tensors. The full set of forward and backward operators are shared in [this gist](https://gist.github.com/funktor/729fc09db41a3db736729840b3a2dc11). 
+<br/><br/>
+The optimizer used during our training is the Adam optimizer. Here is a simple NumPy based implementation for our custom training framework:
 <br/><br/>
 ```python
 class AdamOptim:
@@ -195,7 +203,9 @@ class AdamOptim:
         return curr_values
 ```
 <br/><br/>
-Finally the training routine for deep clustering network as follows. The example use 100 points as 16 dimensional vectors which are reduced to 4 dimensions by passing through 2 layers of a deep autoencoder network. The clustering routine clusters the points into 5 clusters. The quality of clusters are evaluated using both the k-means loss (within cluster sum of squares - WCSS) as well as the normalised mutual information score after each epoch. The clusters are generated synthetically with an actual cluster label attached to each point:
+Finally the training routine for deep clustering network as follows. The example use 100 points as 16 dimensional vectors which are reduced to 4 dimensions by passing through 2 layers of a deep autoencoder network. The clustering routine clusters the points into 5 clusters. 
+<br/><br/>
+The quality of clusters are evaluated using both the k-means loss (within cluster sum of squares - WCSS) as well as the normalised mutual information score after each epoch. The clusters are generated synthetically with an actual cluster label attached to each point:
 <br/><br/>
 ```python
 from sklearn.datasets import make_blobs
@@ -374,13 +384,19 @@ score = normalized_mutual_info_score(actual_labels, y_pred)
 print(score)
 ```
 <br/><br/>
-Based on the results from the K-Means library and the custom deep clustering network, the final `NMI` score seems to agree. One caveat to highlight is that the reduced representations has been optimized for clustering using euclidean distances and may not work well against other downstream objectives for e.g. classification using the reduced representations or using cosine similarities instead of euclidean distances. For that, we need to fine-tune network against multiple different objectives (more like a foundational model).
+Based on the results from the K-Means library and the custom deep clustering network, the final `NMI` score seems to agree. 
 <br/><br/>
-Thus, so far we have used our custom autograd framework to build a deep clustering network from scratch. Note that the scale of the problem shown here is pretty small as the autograd has not yet been optimized. Usually the deep clustering network is relevant for problems where the initial dimensions for the inputs are in several thousands or in millions. In the next few posts we will deep dive into performance engineering of ML systems.
+One caveat to highlight is that the reduced representations has been optimized for clustering using euclidean distances and may not work well against other downstream objectives for e.g. classification using the reduced representations or using cosine similarities instead of euclidean distances. For that, we need to fine-tune network against multiple different objectives (more like a foundational model).
+<br/><br/>
+Thus, so far we have used our custom autograd framework to build a deep clustering network from scratch. Note that the scale of the problem shown here is pretty small as the autograd has not yet been optimized. Usually the deep clustering network is relevant for problems where the initial dimensions for the inputs are in several thousands or in millions. 
+<br/><br/>
+In the next few posts we will deep dive into performance engineering of ML systems.
 <br/><br/>
 We will conclude this post by implementing another problem related to clustering, that uses our autograd framework but a different distance metric other than the euclidean distances between points. The problem is more relevant for time series clustering.
 <br/><br/>
-Given different time series possibly of different lengths which are not time aligned, the problem is to cluster them. Given that they need not have same lengths, thus we cannot use euclidean distance or cosine similarities for comparing time series against each other or with centroids. Such problems exists for time series corresponding to voice recognition, wave patterns for searching similar songs, financial data for different stock markets etc. The distance metric used to solve such problems is known as `Dynamic Time Warping` or `DTW`.
+Given different time series possibly of different lengths which are not time aligned, the problem is to cluster them. Given that they need not have same lengths, thus we cannot use euclidean distance or cosine similarities for comparing time series against each other or with centroids. Such problems exists for time series corresponding to voice recognition, wave patterns for searching similar songs, financial data for different stock markets etc. 
+<br/><br/>
+The distance metric used to solve such problems is known as `Dynamic Time Warping` or `DTW`.
 <br/><br/>
 The idea behind DTW is pretty simple and is similar to `Levenshtein Distance` algorithm for string similarity and is similarly solved using Dynamic Programming approach. Here is a simple Python implementation for DTW:
 <br/><br/>
@@ -614,6 +630,8 @@ for iter in range(1000):
         prev_loss = loss
 ```
 <br/><br/>
-The training process first selects an initial set of centroids based on the K-Means++ algorithm using the soft-DTW distance metric. Then based on the distances of each time series to the nearest cluster centroids, compute the assignment matrix. Based on the assignment matrix, fine-tune the centroids such that the cost function is minimized. Once the fine-tuning has run its course, re-compute the assignment matrix and repeat the fine-tuning of cluster centroids until convergence or maximum number of iterations. Note, that the optimization and backpropagation only happens in the fine-tuning stage.
+The training process first selects an initial set of centroids based on the K-Means++ algorithm using the soft-DTW distance metric. Then based on the distances of each time series to the nearest cluster centroids, compute the assignment matrix. Based on the assignment matrix, fine-tune the centroids such that the cost function is minimized. 
+<br/><br/>
+Once the fine-tuning has run its course, re-compute the assignment matrix and repeat the fine-tuning of cluster centroids until convergence or maximum number of iterations. Note, that the optimization and backpropagation only happens in the fine-tuning stage.
 <br/><br/>
 One could also use other methods to terminate the training process which I will not cover in details here.
