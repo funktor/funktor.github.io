@@ -461,11 +461,13 @@ ser_2 = get_ts(n=2000)
 print(dtw_distance(ser_1, ser_2))
 ```
 <br/><br/>
-Hard minimum is not differentiable everywhere. The original DTW algorithm is thus modified to use a soft-minimum operator instead of hard-minimum as in the above code. This is a critical change required for learning cluster centers using a gradient descent algorithm. The algorithm is known as the soft-DTW algorithm.
+Hard minimum is not differentiable everywhere. The original DTW algorithm is thus modified to use a soft-minimum operator instead of hard-minimum as in the above code. This is a critical change required for learning cluster centers using a gradient descent algorithm. The algorithm is known as the `soft-DTW` algorithm.
 <br/><br/>
 ![kmeans1](/docs/assets/kmeans11.png)
 <br/><br/>
-Updating the above Python implementation with `soft-DTW`:
+Apart from the change from hard minimum to soft-DTW for differentiability requirements, another important caveat of the above implementation is that currently if the two series/sequence are very long, then two points which are located very far away with respect to each other along the time axis can be matched. In order to avoid such a situation, usually a matching window `W` is implemented such that two points belonging to the two series cannot be matched if they are separated by more than `W` time-steps.
+<br/><br/>
+Updating the above Python implementation with `soft-DTW` and the matching window:
 <br/><br/>
 ```python
 def dtw_distance(ser_1:np.ndarray, ser_2:np.ndarray):
@@ -475,6 +477,7 @@ def dtw_distance(ser_1:np.ndarray, ser_2:np.ndarray):
 
     # Low values for gamma converges towards hard-minimum while higher values leads to balanced distribution.
     gamma = 1e-5
+    window = 5
 
     n = ser_1.shape[0]
     m = ser_2.shape[0]
@@ -482,20 +485,18 @@ def dtw_distance(ser_1:np.ndarray, ser_2:np.ndarray):
     d[0,0] = 0
 
     for i in range(1, n+1):
-        for j in range(1, m+1):
+        for j in range(max(1, i-window), min(m+1, i+window)):
             x, y = i-1, j-1
             g = (ser_1[x-1]-ser_2[y-1])**2
 
             h0 = np.exp(-d[i-1,j-1]/gamma)
             h1 = np.exp(-d[i,j-1]/gamma)
             h2 = np.exp(-d[i-1,j]/gamma)
-
-            # small constant added to log to avoid NaN.
             h3 = -gamma*np.log(h0 + h1 + h2 + 1e-10)
 
             d[i,j] = g + h3
 
-    return d[n,m]
+    return d[min(n, m+window), min(m, n+window)]
 ```
 <br/><br/>
 Re-writing the above soft-DTW implementation in-terms of the custom autograd operations defined in our earlier posts, we have the following:
@@ -507,10 +508,10 @@ def dtw_distance_node(ser_1:np.ndarray, ser_2:np.ndarray):
     """
 
     gamma = 1e-5
+    window = 5
 
     n = ser_1.shape[0]
     m = ser_2.shape[0]
-
     d = np.array([[constant_node(1e100) for _ in range(m+1)] for _ in range(n+1)], dtype=np.object_)
     d[0,0] = constant_node(0.0)
 
@@ -520,7 +521,7 @@ def dtw_distance_node(ser_1:np.ndarray, ser_2:np.ndarray):
     h[0,0] = constant_node(1.0)
 
     for i in range(1, n+1):
-        for j in range(1, m+1):
+        for j in range(max(1, i-window), min(m+1, i+window)):
             x, y = i-1, j-1
             g0 = sub_node(ser_1[x-1], ser_2[y-1])
             g1 = prod_node(g0, g0)
@@ -532,6 +533,10 @@ def dtw_distance_node(ser_1:np.ndarray, ser_2:np.ndarray):
             d[i,j] = sum_node(g1, h3)
             h[i,j] = exp_node(prod_node(d[i,j], u))
 
-    return d[n,m]
+    return d[min(n, m+window), min(m, n+window)]
 ```
+<br/><br/>
+After implementing the DTW distance for the distance metric, the updated cost function for the clustering problem now becomes:
+<br/><br/>
+![kmeans1](/docs/assets/kmeans12.png)
 <br/><br/>
