@@ -595,10 +595,10 @@ def get_initial_centroids(inp:list[np.ndarray], k:int):
 <br/><br/>
 Note that earlier the euclidean distance metric computation was `O(D)` where D was the dimension for each vector, whereas now the time complexity is `O(D^2)` where D is an average dimension for the time series vectors. Usually time series are longer in length (~`O(10^3)` to `O(10^4)`) than embedding vectors we had used for our earlier K-Means clustering example, which means that our approach is not very scalable for long and lots of such time series. Moreover, the calculation for DTW cannot be easily parallelised with multiple cores as its a recursion problem.
 <br/><br/>
-Coming to implementing the training module for the above. The learning uses the custom autograd framework we wrote earlier and which is also shared as a gist.
+Introduction of the matching window W improves the run-time performance as the search happens over a shorter window. The updated time complexity for DTW with matching window is `O(D*W)`. Coming to implementing the training module for the above. The learning uses the custom autograd framework we wrote earlier.
+<br/><br/>
 ```python
 nn_context.init()
-
 n = 100
 k = 5
 
@@ -656,11 +656,11 @@ for iter in range(1000):
     prev_loss = float("Inf")
     increasing_loss_counts = 0
 
-    for iter_2 in range(1000):
+    for iter_sub in range(1000):
         nn_context.reset_cache()
 
         loss = cost_node.forward(param_values)
-        print(f"Loss at epoch={iter},{iter_2} : {loss}")
+        print(f"Loss at epoch={iter},{iter_sub} : {loss}")
 
         grads = cost_node.backward()[0]
         param_values = optim.optimize(param_values, grads)
@@ -671,9 +671,11 @@ for iter in range(1000):
         else:
             increasing_loss_counts = 0
 
-        if increasing_loss_counts >= 3 or (iter_2 > 0 and abs(loss-prev_loss)/(abs(prev_loss) + 1e-10) < 0.0001):
+        if increasing_loss_counts >= 3 or (iter_sub > 0 and abs(loss-prev_loss)/(abs(prev_loss) + 1e-10) < 0.0001):
             break
 
         prev_loss = loss
 ```
 <br/><br/>
+The training process first selects an initial set of centroids based on the K-Means++ algorithm using the soft-DTW distance metric. Then based on the distances of each time series to the nearest cluster centroids, compute the assignment matrix. Based on the assignment matrix, fine-tune the centroids such that the cost function is minimized. Once the fine-tuning has run its course, re-compute the assignment matrix and repeat the fine-tuning of cluster centroids until convergence or maximum number of iterations. Note, that the optimization and backpropagation only happens in the fine-tuning stage.
+One could also use other methods to terminate the training process which I will not cover in details here.
