@@ -33,7 +33,7 @@ For step 3, once we know the cluster assignments based on step 2 i.e. we now kno
 <br/><br/>
 ![kmeans1](/docs/assets/kmeans5.png)
 <br/><br/>
-Thus, it is proven that the updated values for the cluster centroids in iteration `t` is nothing but the average of all the points assigned to that cluster centroid in the previous iteration. Here is a simple Python implementation using vectorised NumPy operations:
+Thus, it can be proven that the updated values for the cluster centroids in iteration `t` are the average of all the points assigned to that cluster centroid in the previous iteration. Here is a simple Python implementation using vectorised NumPy operations:
 <br/><br/>
 ```python
 import numpy as np
@@ -94,6 +94,19 @@ A simple Python implementation for K-Means++.
 import numpy as np
 import random
 
+def get_distance_matrix(inp:np.ndarray, centroids:np.ndarray):
+    """
+    Get distance matrix where d(i,j)=distance of point i from cluster centroid j
+    """
+    zT = centroids.T
+    a = np.sum(inp**2, axis=1, keepdims=True)
+    b = np.sum(zT**2, axis=0, keepdims=True)
+    c = inp @ zT
+    d = a + b - 2*c
+
+    return d
+
+
 def get_initial_centroids(inp:np.ndarray, k:int):
     """
     Get initial centroids using K-Means++
@@ -109,12 +122,7 @@ def get_initial_centroids(inp:np.ndarray, k:int):
         centroids = inp[centroid_indices,:]
 
         # find the minimum distance of each point to any cluster.
-        inp_h = inp[non_centroid_indices,:]
-        zT = centroids.T
-        a = np.sum(inp_h**2, axis=1, keepdims=True)
-        b = np.sum(zT**2, axis=0, keepdims=True)
-        c = inp_h @ zT
-        d = a + b - 2*c
+        d = get_distance_matrix(inp[non_centroid_indices,:], centroids)
 
         min_distances = np.min(d, axis=1).reshape((d.shape[0],))
         sum_min_distances = np.sum(min_distances)
@@ -141,7 +149,9 @@ def get_initial_centroids(inp:np.ndarray, k:int):
     return inp[centroid_indices,:]
 ```
 <br/><br/>
-Note that the training did not go through the usual gradient descent or other such optimization routines as we saw in our earlier posts. This is because we could analytically solve for `Z(k)` by setting the derivative of the loss w.r.t. `Z(k)` to 0. Complicating the problem and the loss function a bit here. The next problem deals with `Deep Clustering Networks`. The idea is to learn reduced dimension representations for the input vectors that would be optimized for the clustering problem i.e. learn the embeddings such that the points in the reduced dimension are better clustered around their centroids.
+Note that the training did not go through the usual gradient descent or other such optimization routines as we saw in our earlier posts. This is because we could analytically solve for `Z(k)` by setting the derivative of the loss w.r.t. `Z(k)` to 0.
+<br/><br/>
+Complicating the problem and the loss function a bit here. The next problem deals with `Deep Clustering Networks`. The idea is to learn reduced dimension representations for the input vectors that would be optimized for the clustering problem i.e. learn the embeddings such that the points in the reduced dimension are better clustered around their centroids.
 <br/><br/>
 If we learn the embeddings separately, it may happen that the points in reduced dimension are "scattered everywhere". But learning the embeddings and the clusters jointly avoids this problem. A lot of problems require reducing the dimensionality of data e.g. high dimensional data (lots of features), sparse vectors etc. Learning the reduced representation through `PCA` or `SVD` does not optimize the downstream problem of clustering or classification. 
 <br/><br/>
@@ -151,60 +161,7 @@ The loss function is composed of two terms 1. reconstruction loss from input vec
 <br/><br/>
 ![kmeans1](/docs/assets/kmeans9.png)
 <br/><br/>
-A common strategy to train such a network is to pre-train the encoder-decoder network first and then fine-tune the encoder-decoder weights based on the centroids. Implementing the training using our autograd framework written in earlier posts for tensors. The full set of forward and backward operators are shared in [this gist](https://gist.github.com/funktor/729fc09db41a3db736729840b3a2dc11). An example of the forward and backward pass for the matrix dot product operation is shown below:
-<br/><br/>
-```python
-class uDotvNode(Node):
-    def __init__(self, u:Node, v:Node):
-        self.u = u
-        self.v = v
-
-    def forward(self, param_vals:np.ndarray):
-        """
-        Forward pass of u @ v
-        """
-        # check forward cache
-        if self not in NNContext.fwd_cache:
-            u_f = self.u.forward(param_vals)
-            v_f = self.v.forward(param_vals)
-            NNContext.fwd_cache[self] = np.dot(u_f, v_f)
-
-        return NNContext.fwd_cache[self]
-
-    def backward(self):
-        """
-        Backward pass of w = u @ v
-        [dw/du dw/dv]
-        """
-        # check backward cache
-        if self not in NNContext.bwd_cache:
-            u_f = NNContext.fwd_cache[self.u]
-            v_f = NNContext.fwd_cache[self.v]
-
-            n_u = get_total_shape(u_f.shape)
-            m_u = u_f.shape[-1]
-            p_u = int(n_u/m_u)
-
-            v_ft = np.swapaxes(v_f, -2, -1)
-            n_v = get_total_shape(v_ft.shape)
-            m_v = v_ft.shape[-1]
-            p_v = int(n_v/m_v)
-
-            a = np.kron(np.eye(p_u, p_u, dtype=np.float32), v_ft)
-            b = np.kron(u_f, np.eye(p_v, p_v, dtype=np.float32))
-
-            arr = [[a, b]]
-
-            u_b = self.u.backward()
-            v_b = self.v.backward()
-
-            out = u_b + v_b
-            NNContext.bwd_cache[self] = tensor_prod(arr, out)
-
-        return NNContext.bwd_cache[self]
-```
-<br/><br/>
-The optimizer used during our training is the Adam optimizer. Here is a simple NumPy based implementation for our custom training framework:
+A common strategy to train such a network is to pre-train the encoder-decoder network first and then fine-tune the encoder-decoder weights based on the centroids. Implementing the training using our autograd framework written in earlier posts for tensors. The full set of forward and backward operators are shared in [this gist](https://gist.github.com/funktor/729fc09db41a3db736729840b3a2dc11). The optimizer used during our training is the Adam optimizer. Here is a simple NumPy based implementation for our custom training framework:
 <br/><br/>
 ```python
 class AdamOptim:
@@ -238,7 +195,7 @@ class AdamOptim:
         return curr_values
 ```
 <br/><br/>
-Finally the training routine for deep clustering network as follows. The example use 100 points as 16 dimensional vectors which are reduced to 4 dimensions by passing through 2 layers of a deep autoencoder network. The clustering routine clusters the points into 5 clusters. The quality of clusters are evaluated using both the k-means loss function as well as the normalised mutual information score after each epoch. The clusters are generated synthetically with an actual cluster label attached to each point:
+Finally the training routine for deep clustering network as follows. The example use 100 points as 16 dimensional vectors which are reduced to 4 dimensions by passing through 2 layers of a deep autoencoder network. The clustering routine clusters the points into 5 clusters. The quality of clusters are evaluated using both the k-means loss (within cluster sum of squares - WCSS) as well as the normalised mutual information score after each epoch. The clusters are generated synthetically with an actual cluster label attached to each point:
 <br/><br/>
 ```python
 from sklearn.datasets import make_blobs
@@ -398,7 +355,7 @@ for epoch in range(1000):
     prev_loss = cost
 ```
 <br/><br/>
-One can experimentally verify that the reduced representations after pre-training alone is sub-optimal for clustering by computing the `normalized_mutual_info_score` after pre-training vs. after fine-tuning with the updated centroids. The above implementation can also be compared against the K-Means library in scikit-learn package with the same input vectors as the deep clustering network's encoder representations.
+One can experimentally verify that the reduced representations after pre-training alone is sub-optimal for clustering by computing the `normalized_mutual_info_score` immediately after pre-training vs. after fine-tuning with the updated centroids. The above implementation can also be compared against the K-Means library in scikit-learn package with the same input vectors as the deep clustering network's encoder representations.
 <br/><br/>
 ```python
 from sklearn.cluster import KMeans
@@ -417,13 +374,13 @@ score = normalized_mutual_info_score(actual_labels, y_pred)
 print(score)
 ```
 <br/><br/>
-Based on the results from the K-Means library and the custom deep clustering network, the final `NMI` score seems to agree. One caveat to highlight is that the reduced representations has been optimized for clustering using euclidean distances and may not work well against other downstream objectives for e.g. classification using the reduced representations or using cosine similarities instead of euclidean distances. For that, we need to fine-tune network against multiple different objectives.
+Based on the results from the K-Means library and the custom deep clustering network, the final `NMI` score seems to agree. One caveat to highlight is that the reduced representations has been optimized for clustering using euclidean distances and may not work well against other downstream objectives for e.g. classification using the reduced representations or using cosine similarities instead of euclidean distances. For that, we need to fine-tune network against multiple different objectives (more like a foundational model).
 <br/><br/>
 Thus, so far we have used our custom autograd framework to build a deep clustering network from scratch. Note that the scale of the problem shown here is pretty small as the autograd has not yet been optimized. Usually the deep clustering network is relevant for problems where the initial dimensions for the inputs are in several thousands or in millions. In the next few posts we will deep dive into performance engineering of ML systems.
 <br/><br/>
-We will conclude this post by implementing another problem related to clustering, from scratch that uses our autograd framework but a different distance metric other than the euclidean distances between points. The problem is more relevant for time series clustering.
+We will conclude this post by implementing another problem related to clustering, that uses our autograd framework but a different distance metric other than the euclidean distances between points. The problem is more relevant for time series clustering.
 <br/><br/>
-Given different time series possibly of different lengths which are not time aligned, the problem is to find the similarities between each pair of series or cluster them. Given that they need not have same lengths, thus we cannot use euclidean distance or cosine similarities for comparing time series against each other or with centroids. Such problems exists for time series corresponding to voice recognition, wave patterns for searching similar songs, financial data for different stock markets etc. The distance metric used to solve such problems is known as `Dynamic Time Warping` or `DTW`.
+Given different time series possibly of different lengths which are not time aligned, the problem is to cluster them. Given that they need not have same lengths, thus we cannot use euclidean distance or cosine similarities for comparing time series against each other or with centroids. Such problems exists for time series corresponding to voice recognition, wave patterns for searching similar songs, financial data for different stock markets etc. The distance metric used to solve such problems is known as `Dynamic Time Warping` or `DTW`.
 <br/><br/>
 The idea behind DTW is pretty simple and is similar to `Levenshtein Distance` algorithm for string similarity and is similarly solved using Dynamic Programming approach. Here is a simple Python implementation for DTW:
 <br/><br/>
@@ -461,11 +418,11 @@ ser_2 = get_ts(n=2000)
 print(dtw_distance(ser_1, ser_2))
 ```
 <br/><br/>
-Hard minimum is not differentiable everywhere. The original DTW algorithm is thus modified to use a soft-minimum operator instead of hard-minimum as in the above code. This is a critical change required for learning cluster centers using a gradient descent algorithm. The algorithm is known as the `soft-DTW` algorithm.
+Hard minimum is not `differentiable` everywhere. The original DTW algorithm is thus modified to use a soft-minimum operator instead of hard-minimum as in the above code. This is a critical change required for learning cluster centers using a gradient descent algorithm. The algorithm is known as the `soft-DTW` algorithm.
 <br/><br/>
 ![kmeans1](/docs/assets/kmeans11.png)
 <br/><br/>
-Apart from the change from hard minimum to soft-DTW for differentiability requirements, another important caveat of the above implementation is that currently if the two series/sequence are very long, then two events which are located very far away with respect to each other along the time axis can be matched. In order to avoid such a situation, usually a matching window `W` is implemented such that two points belonging to the two series cannot be matched if they are separated by more than `W` time-steps.
+Apart from the change from hard minimum to soft-DTW for differentiability requirements, another important caveat of the above implementation is that currently if the two series/sequence are very long, then two events which are located very far away with respect to each other along the time axis can be matched. In order to avoid such a situation, usually a matching window `W` is implemented such that two events belonging to the two series cannot be matched if they are separated by more than `W` time-steps.
 <br/><br/>
 Updating the above Python implementation with `soft-DTW` and the matching window:
 <br/><br/>
@@ -540,57 +497,23 @@ After implementing the DTW distance for the distance metric, the updated cost fu
 <br/><br/>
 ![kmeans1](/docs/assets/kmeans12.png)
 <br/><br/>
-As before, the variables `f[i,k]` are the assignment indicators i.e. `f[i,k]=1` if point `i` belongs to cluster `k` else `f[i,k]=0`. The earlier K-Means++ implementation is also updated to use the DTW metric instead of the euclidean distance metric.
+As before, the variables `f[i,k]` are the assignment indicators i.e. `f[i,k]=1` if time series `i` belongs to cluster `k` else `f[i,k]=0`. The earlier K-Means++ implementation is also updated to use the DTW metric instead of the euclidean distance metric.
 <br/><br/>
 ```python
-def get_initial_centroids(inp:list[np.ndarray], k:int):
+def get_distance_matrix(inp:list[np.ndarray], centroids:list[np.ndarray]):
     """
-    Get initial centroids using K-Means++
+    Get distance matrix where d(i,j)=distance of point i from cluster centroid j.
+    'inp' is list[np.ndarray] instead of a 2D array because each element could have different lengths.
     """
-    n = len(inp)
-    centroid_indices = []
+    p = len(inp)
+    q = len(centroids)
 
-    # select 1st point randomly
-    centroid_indices += [random.randint(0, n-1)]
+    d = np.zeros((p, q))
+    for i in range(p):
+        for j in range(q):
+            d[i,j] = dtw_distance(inp[i], centroids[j])
 
-    while len(centroid_indices) < k:
-        # select next centroids from remaining points
-        non_centroid_indices = list(set(list(range(n)))-set(centroid_indices))
-        centroids = [inp[i] for i in centroid_indices]
-        inp_h = [inp[i] for i in non_centroid_indices]
-
-        p = len(inp_h)
-        q = len(centroids)
-
-        # find the minimum distance of each point to any cluster using soft-DTW distance.
-        d = np.zeros((p, q))
-        for i in range(p):
-            for j in range(q):
-                d[i,j] = dtw_distance(inp[i], centroids[j])
-
-        min_distances = np.min(d, axis=1).reshape((d.shape[0],))
-        sum_min_distances = np.sum(min_distances)
-        min_distances = min_distances/sum_min_distances
-        dc = np.cumsum(min_distances)
-
-        # sample uniformly from the distribution of the distances. Higher min distances has higher probabilities of getting sampled.
-        u = random.uniform(0.0, 1.0)
-        l,r = 0, dc.shape[0]-1
-        p = -1
-        while l <= r:
-            m = int((l+r)/2)
-            if u <= dc[m]:
-                p = m
-                r = m-1
-            else:
-                l = m+1
-
-        if p == -1:
-            break
-
-        centroid_indices += [non_centroid_indices[p]]
-
-    return [inp[i] for i in centroid_indices]
+    return d
 ```
 <br/><br/>
 Note that earlier the euclidean distance metric computation was `O(D)` where D was the dimension for each vector, whereas now the time complexity is `O(D^2)` where D is an average dimension for the time series vectors. Usually time series are longer in length (~`O(10^3)` to `O(10^4)`) than embedding vectors we had used for our earlier K-Means clustering example, which means that our approach is not very scalable for long and lots of such time series. Moreover, the calculation for DTW cannot be easily parallelised with multiple cores as its a recursion problem.
@@ -599,8 +522,36 @@ Introduction of the matching window W improves the run-time performance as the s
 <br/><br/>
 ```python
 nn_context.init()
+
 n = 100
 k = 5
+
+def get_model(inp:list[np.ndarray], n:int, k:int):
+    """
+    Define the model, and return the required nodes
+    """
+    # input time series nodes
+    inp_nodes = [np.array([constant_node(inp[i][j]) for j in range(len(inp[i]))], dtype=np.object_) for i in range(n)]
+    
+    # centroids to learn
+    z_nodes = [np.array([param_node() for _ in range(len(z[i]))], dtype=np.object_) for i in range(k)]
+    
+    # assignments of time series to clusters
+    f_nodes = np.array([[constant_node(0.0) for _ in range(k)] for _ in range(n)], dtype=np.object_)
+    
+    # distance nodes
+    distance_nodes = np.array([[None for _ in range(k)] for _ in range(n)], dtype=np.object_)
+
+    # compute the cost of assignments of time series to clusters.
+    cost_node = constant_node(0.0)
+    for i in range(n):
+        for j in range(k):
+            distance_nodes[i,j] = dtw_distance_node(inp_nodes[i], z_nodes[j])
+            cost_node = sum_node(cost_node, prod_node(f_nodes[i,j], distance_nodes[i,j]))
+
+    return distance_nodes, cost_node
+
+
 
 # generate random time series with variable lengths in [4,32]
 inp = [get_ts(random.randint(4, 32)) for _ in range(n)]
@@ -608,39 +559,18 @@ inp = [get_ts(random.randint(4, 32)) for _ in range(n)]
 # get initial centroids using K-Means++
 z = get_initial_centroids(inp, k)
 
-# input time series nodes
-inp_nodes = [np.array([constant_node(inp[i][j]) for j in range(len(inp[i]))], dtype=np.object_) for i in range(n)]
-
-# centroids to learn
-z_nodes = [np.array([param_node() for _ in range(len(z[i]))], dtype=np.object_) for i in range(k)]
-
-# assignments of time series to clusters
-f_nodes = np.array([[constant_node(0.0) for _ in range(k)] for _ in range(n)], dtype=np.object_)
-
-# distance nodes
-distance_nodes = np.array([[None for _ in range(k)] for _ in range(n)], dtype=np.object_)
-
+# initial parameter values
 param_values = []
 for i in range(k):
     for j in range(len(z[i])):
         param_values += [z[i][j]]
 
-# compute the distance of each time series to the cluster centroids.
-for i in range(n):
-    for j in range(k):
-        distance_nodes[i,j] = dtw_distance_node(inp_nodes[i], z_nodes[j])
-
-# compute the cost of assignments of time series to clusters.
-cost_node = constant_node(0.0)
-for i in range(n):
-    for j in range(k):
-        cost_node = sum_node(cost_node, prod_node(f_nodes[i,j], distance_nodes[i,j]))
-
+# run the training iterations.
 for iter in range(1000):
     nn_context.reset_cache()
 
-    # compute the distances.
-    dist = np.zeros((n, k), dtype=np.object_)
+    # compute the actual distances.
+    dist = np.zeros((n, k), dtype=np.float32)
     for i in range(n):
         for j in range(k):
             dist[i,j] = distance_nodes[i,j].forward(param_values)
@@ -653,6 +583,7 @@ for iter in range(1000):
 
     # Run optimization to find the best centroids that minimizes the cost given same assignment.
     optim = AdamOptim(num_params=nn_context.num_params, learning_rate=1e-3)
+
     prev_loss = float("Inf")
     increasing_loss_counts = 0
 
@@ -662,6 +593,7 @@ for iter in range(1000):
         loss = cost_node.forward(param_values)
         print(f"Loss at epoch={iter},{iter_sub} : {loss}")
 
+        # run backpropagation
         grads = cost_node.backward()[0]
         param_values = optim.optimize(param_values, grads)
 
@@ -678,4 +610,5 @@ for iter in range(1000):
 ```
 <br/><br/>
 The training process first selects an initial set of centroids based on the K-Means++ algorithm using the soft-DTW distance metric. Then based on the distances of each time series to the nearest cluster centroids, compute the assignment matrix. Based on the assignment matrix, fine-tune the centroids such that the cost function is minimized. Once the fine-tuning has run its course, re-compute the assignment matrix and repeat the fine-tuning of cluster centroids until convergence or maximum number of iterations. Note, that the optimization and backpropagation only happens in the fine-tuning stage.
+<br/><br/>
 One could also use other methods to terminate the training process which I will not cover in details here.
