@@ -1,6 +1,6 @@
 ---
 layout: post
-title:  "Unnecessarily complicating K-Means..."
+title:  "Modelling clustering with K-Means and variants"
 date:   2026-11-29 18:50:11 +0530
 categories: ml
 ---
@@ -438,9 +438,11 @@ ser_2 = get_ts(n=2000)
 print(dtw_distance(ser_1, ser_2))
 ```
 <br/><br/>
-Hard minimum is not `differentiable` everywhere. The original DTW algorithm is thus modified to use a soft-minimum operator instead of hard-minimum as in the above code. This is a critical change required for learning cluster centers using a gradient descent algorithm. The algorithm is known as the `soft-DTW` algorithm.
+Hard minimum is not `differentiable` everywhere. The original DTW algorithm is thus modified to use a soft-minimum operator instead of hard-minimum as in the above code. This is a critical change required for learning cluster centers using a gradient descent algorithm. The algorithm is known as the `soft-DTW` algorithm. 
 <br/><br/>
 ![kmeans1](/docs/assets/kmeans11.png)
+<br/><br/>
+For very small values of gamma, the soft-minimum expression converges towards the actual minimum value whereas for relatively larger values of gamma, the soft-minimum approximates an average of the inputs. In our examples, we are using `gamma=1e-5`.
 <br/><br/>
 Apart from the change from hard minimum to soft-DTW for differentiability requirements, another important caveat of the above implementation is that currently if the two series/sequence are very long, then two events which are located very far away with respect to each other along the time axis can be matched. 
 <br/><br/>
@@ -475,6 +477,7 @@ def dtw_distance(ser_1:np.ndarray, ser_2:np.ndarray):
 
             d[i,j] = g + h3
 
+    # if the 2 series have very different lengths, then it may not be possible to align the last events from each series.
     return d[min(n, m+window), min(m, n+window)]
 ```
 <br/><br/>
@@ -546,7 +549,7 @@ def get_distance_matrix(inp:list[np.ndarray], centroids:list[np.ndarray]):
 <br/><br/>
 Note that earlier the euclidean distance metric computation was `O(D)` where D was the dimension for each vector, whereas now the time complexity is `O(D^2)` where D is an average dimension for the time series vectors. Usually time series are longer in length (~`O(10^3)` to `O(10^4)`) than embedding vectors we had used for our earlier K-Means clustering example, which means that our approach is not very scalable for long and lots of such time series. Moreover, the calculation for DTW cannot be easily parallelised with multiple cores as its a recursion problem.
 <br/><br/>
-Introduction of the matching window W improves the run-time performance as the search happens over a shorter window. The updated time complexity for DTW with matching window is `O(D*W)`. Coming to implementing the training module for the above. The learning uses the custom autograd framework we wrote earlier.
+Introduction of the matching window W improves the run-time performance as the search happens over a shorter window. The updated time complexity for DTW with matching window is `O(D*W)`. Coming to implementing the training module for the above. The learning uses the custom autograd [framework](https://gist.github.com/funktor/58f0e36c6b4f89522190fc53bad91039) we wrote earlier.
 <br/><br/>
 ```python
 def get_model(inp:list[np.ndarray], n:int, k:int):
