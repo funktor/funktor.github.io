@@ -4,7 +4,7 @@ title:  "Elliptic Curves and Post Quantum Cryptography"
 date:   2027-01-10 18:50:11 +0530
 categories: math
 ---
-Recently there has been a lot of noise around AI on the verge of cracking internet scale encryption algorithms which includes the likes of `RSA`, `Elliptic Curves` and even some post-quantum algorithms. But according to some cryptography experts, most of the advancement has been theoretical so far. In this post, I would diverge from the traditional ML algorithms into number theoretic maths and quantum computing for cryptography and explain the maths behind the sophisticated algorithms that powers the global security protocols and show how AI advancements pose a threat. To be more specific, we are going to deep dive into elliptic curve cryptography and post-quantum algorithms.
+Recently there has been a lot of buzz around AI on the verge of cracking internet scale encryption algorithms which includes the likes of `RSA`, `Elliptic Curves` and even some post-quantum algorithms. But according to some cryptography experts, most of the advancement has been theoretical so far. In this post, I would diverge from the traditional ML algorithms into number theoretic maths and quantum computing for cryptography and explain the maths behind the sophisticated algorithms that powers the global security protocols and show how AI advancements pose a threat. To be more specific, we are going to deep dive into elliptic curve cryptography and post-quantum algorithms.
 <br/><br/>
 Motivation :  Here are some well known applications that heavily rely on cryptographic algorithms:
 1. HTTPS/TLS and SSH.
@@ -14,15 +14,23 @@ Motivation :  Here are some well known applications that heavily rely on cryptog
 5. VPNs.
 <br/><br/>
 
-Before going into elliptic curves, we would like to understand how the RSA algorithm works and how it solves problems related to public key cryptography, digital signatures, message encryption and so on. Elliptic curves (ECC) will be built upon as an improvement over RSA where the number of bits required for the private/public keys for same level of "hardness" as RSA is much smaller. A 256-bit ECC key roughly matches a 3072-bit RSA key. We will see what all of these means very soon.
+Before going into elliptic curves, I would like to explain how the RSA algorithm works and how it solves problems related to public key cryptography, digital signatures, message encryption and so on (for people who are not already aware). `Elliptic curves (ECC)` will be built upon as an improvement over RSA where the number of bits required for the private/public keys for same level of "hardness" as RSA is much smaller. A 256-bit ECC key roughly matches a 3072-bit RSA key. We will see what all of these means very soon.
 <br/><br/>
 How does RSA public/private key algorithm work?
 <br/><br/>
 ```
 1. Choose two distinct, large prime numbers, p and q.
-2. Compute the modulus (n). Multiply the primes together: n = p × q. Value of n is public.
+
+2. Compute the modulus (n). Multiply the primes together: n = p × q. 
+   Value of n is public.
+   
 3. Compute Euler's totient function (φ(n)). Calculate φ(n) = (p - 1)(q - 1).
-4. Pick an integer e such that 1 < e < φ(n) s.t. e shares no common factors with φ(n) (i.e. gcd(e, φ(n)) = 1). e is the public key.
-5. Find d as the modular multiplicative inverse of e mod φ(n), s.t. d*e = 1 mod (φ(n)). d is the private key.
+
+4. Pick an integer e such that 1 < e < φ(n) s.t. e shares no common factors with φ(n) (i.e. gcd(e, φ(n)) = 1). 
+   e is the public key.
+   
+5. Find d as the modular multiplicative inverse of e mod φ(n), i.e. d*e = 1 mod (φ(n)). 
+   d is the private key.
 ```
 <br/><br/>
+Suppose Alice wants to send Bob a message M over chat. The chat server encrypts the message M to M' before sending it over the internet.
