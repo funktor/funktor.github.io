@@ -39,8 +39,14 @@ Suppose Alice wants to send Bob a message `M (mod n)` over chat. The chat server
 <br/><br/>
 The property that M raised to the power of `φ(n) (mod n)` is 1 can be proven by noting that multiplying a prime factor of `a` by `a` itself `modulo n` gives a quantity that is the product of a with another prime factor of `a` i.e.
 <br/><br/>
-![ecc1](/docs/assets/ecc3.png)
+![ecc1](/docs/assets/ecc4.png)
 <br/><br/>
 How do we convert a string text message M into an integer M modulo n?
-Convert each character into its corresponding `ASCII` values in the range `[0,255]` and then convert the byte-array into a decimal integer assuming the byte-array is a base-256 representation. For e.g.
+<br/><br/>
+Convert each character into its corresponding `ASCII` values in the range `[0,255]` and then convert the byte-array into a decimal integer assuming the byte-array is a base-256 representation. For e.g. if the word is "LLM", then the byte-array is `[76, 76, 77]` and the corresponding decimal is `M=76*256^2 + 76*256 + 77=5000269`. Choose n which must be greater than M such as `10007*1000=100160063` else `M (mod n)` will wrap around and we will never be able to recover the original message. 
+<br/><br/>
+For an eavesdropper, Chris, if they know either p or q, they can recover the original message. But knowing only `n`, recovering `p` and/or `q` is a hard problem to solve. The fastest known classical algorithm is the `GNFS (General Number Field Sieve)` algorithm with sub-exponential complexity. The adversary can determine `p` and/or `q` by also knowing `φ(n)` because they only need to solve a quadratic equation as below:
+<br/><br/>
+![ecc1](/docs/assets/ecc5.png)
+<br/><br/>
 
