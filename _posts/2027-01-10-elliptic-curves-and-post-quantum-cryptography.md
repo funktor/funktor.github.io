@@ -33,4 +33,7 @@ How does RSA public/private key algorithm work?
    d is the private key.
 ```
 <br/><br/>
-Suppose Alice wants to send Bob a message M over chat. The chat server encrypts the message M to M' before sending it over the internet.
+Suppose Alice wants to send Bob a message `M (mod n)` over chat. The chat server encrypts the message M to `M_enc` using Bob's public key `e` before sending it over the internet. Bob decrypts the encrypted text as `M_dec` using his private key `d` as follows:
+<br/><br/>
+![ecc1](/docs/assets/ecc1.png)
+<br/><br/>
