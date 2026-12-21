@@ -35,5 +35,12 @@ How does RSA public/private key algorithm work?
 <br/><br/>
 Suppose Alice wants to send Bob a message `M (mod n)` over chat. The chat server encrypts the message M to `M_enc` using Bob's public key `e` before sending it over the internet. Bob decrypts the encrypted text as `M_dec` using his private key `d` as follows:
 <br/><br/>
-![ecc1](/docs/assets/ecc1.png)
+![ecc1](/docs/assets/ecc2.png)
 <br/><br/>
+The property that M raised to the power of `φ(n) (mod n)` is 1 can be proven by noting that multiplying a prime factor of `a` by `a` itself `modulo n` gives a quantity that is the product of a with another prime factor of `a` i.e.
+<br/><br/>
+![ecc1](/docs/assets/ecc3.png)
+<br/><br/>
+How do we convert a string text message M into an integer M modulo n?
+Convert each character into its corresponding `ASCII` values in the range `[0,255]` and then convert the byte-array into a decimal integer assuming the byte-array is a base-256 representation. For e.g.
+
