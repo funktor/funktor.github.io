@@ -14,7 +14,7 @@ Motivation :  Here are some well known applications that heavily rely on cryptog
 5. VPNs.
 <br/><br/>
 
-Before going into elliptic curves, I would like to explain how the RSA algorithm works and how it solves problems related to public key cryptography, digital signatures, message encryption and so on (for people who are not already aware). `Elliptic curves (ECC)` will be built upon as an improvement over RSA where the number of bits required for the private/public keys for same level of "hardness" as RSA is much smaller. A 256-bit ECC key roughly matches a 3072-bit RSA key. We will see what all of these means very soon.
+Before going into elliptic curves, I would like to briefly touch upon how the RSA algorithm works and how it solves problems related to public key cryptography (for people who are not already aware). `Elliptic curves (ECC)` will be built upon as an improvement over RSA where the number of bits required for the private/public keys for the same level of "hardness" as RSA is much smaller. A 256-bit ECC key roughly matches a 3072-bit RSA key. We will see what all of these means very soon.
 <br/><br/>
 How does RSA public/private key algorithm work?
 <br/><br/>
@@ -41,7 +41,7 @@ The property that M raised to the power of `φ(n) (mod n)` is 1 can be proven by
 <br/><br/>
 ![ecc1](/docs/assets/ecc4.png)
 <br/><br/>
-How do we convert a string text message M into an integer M modulo n?
+How do we convert a string text message M into an integer `M modulo n`?
 <br/><br/>
 Convert each character into its corresponding `ASCII` values in the range `[0,255]` and then convert the byte-array into a decimal integer assuming the byte-array is a base-256 representation. For e.g. if the word is "LLM", then the byte-array is `[76, 76, 77]` and the corresponding decimal is `M=76*256^2 + 76*256 + 77=5000269`. Choose n which must be greater than M such as `10007*10009=100160063` else `M (mod n)` will wrap around and we will never be able to recover the original message. 
 <br/><br/>
