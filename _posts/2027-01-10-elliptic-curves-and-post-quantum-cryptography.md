@@ -49,4 +49,216 @@ For an eavesdropper, Chris, if they know either p or q, they can recover the ori
 <br/><br/>
 ![ecc1](/docs/assets/ecc5.png)
 <br/><br/>
+Here is prototype RSA encryption/decryption implementation in Python. Note that this is just a simpler version of the actual production grade RSA implementation.
+<br/><br/>
+```python
+import random
 
+def sieve(n):
+    """
+    Generate prime numbers upto including n using Sieve of Eratosthenes approach.
+    """
+    assert n >= 2, "sieve(n): n should be >= 2"
+    prev = {}
+    next = {}
+    for i in range(2, n+1):
+        prev[i] = i-1 if i > 2 else None
+        next[i] = i+1 if i < n else None
+
+    head = 2
+    primes = []
+
+    while head is not None:
+        primes += [head]
+        for h in range(2*head, n+1, head):
+            if h in prev and h in next:
+                x = prev[h]
+                y = next[h]
+                next[x] = y
+                prev[y] = x
+                prev.pop(h)
+                next.pop(h)
+
+        head = next[head]
+
+    return primes
+
+
+def exponent_mod(b, m, n):
+    """
+    Computes b^m mod n using divide and conquer.
+    """
+    if m == 0:
+        return 1
+    else:
+        if m % 2 == 0:
+            a = exponent_mod(b, m >> 1, n)
+            return ((a % n) * (a % n)) % n
+        else:
+            a = exponent_mod(b, (m-1) >> 1, n)
+            return (b*(((a % n) * (a % n)) % n)) % n
+
+
+def rabin_miller_test(p, k):
+    """
+    Rabin-Miller primality test for p.
+    """
+    # Fermat's Little Theorem test for rejecting obvious composites
+    if exponent_mod(2, p-1, p) != 1:
+        return False
+
+    d = p-1
+    s = 0
+    while d > 0:
+        if d % 2 == 0:
+            d = d // 2
+            s += 1
+        else:
+            break
+
+    k = min(k, p-3)
+    a = random.sample(range(2, p-1), k)
+
+    for i in range(k):
+        x = exponent_mod(a[i], d, p)
+        if x != 1 and x != p-1:
+            for _ in range(s-1):
+                x = (x*x) % p
+                if x == p-1:
+                    break
+                if x == 1:
+                    return False
+
+    return True
+
+
+def generate_prime(nbits:int, ntrials:int=100, e:int=1):
+    """
+    Generate a prime number of 'nbits' number of bits.
+    """
+
+    small_primes = sieve(5000)
+    a = (1 << (nbits-1))+1
+    b = (1 << (nbits))-1
+    ntrials = min(ntrials, b-a+1)
+    p = random.sample(range(a, b+1), ntrials)
+    pe = []
+
+    # Exclude the candidates for which (p[i]-1) % e == 0
+    for i in range(ntrials):
+        if (p[i]-1) % e != 0:
+            pe += [p[i]]
+
+    for i in range(len(pe)):
+        flag = True
+        for q in small_primes:
+            if q >= pe[i]:
+                break
+
+            if pe[i] % q == 0:
+                flag = False
+                break
+
+        if flag:
+            flag = rabin_miller_test(pe[i], 10)
+
+        if flag:
+            return pe[i]
+
+
+def get_int_encoded(s:str):
+    """
+    Encode string to integer.
+    """
+    h = 0
+    s = list(s)
+    m = 1
+    for i in range(len(s)-1, -1, -1):
+        h += ord(s[i])*m
+        m *= 256
+    return h
+
+
+def get_str_decoded(h:int):
+    """
+    Decode integer to string.
+    """
+    out = ""
+    while h > 0:
+        s = h & ((1 << 8) - 1)
+        h = h >> 8
+        out = chr(s) + out
+
+    return out
+
+
+def get_inverse(e, n):
+    """
+    Multiplicative inverse of e mod n.
+    """
+    t, new_t = 0, 1
+    r, new_r = n, e
+
+    while new_r != 0:
+        quotient = r // new_r
+        t, new_t = new_t, t - quotient * new_t
+        r, new_r = new_r, r - quotient * new_r
+
+    if r > 1:
+        raise ValueError("e is not invertible (gcd != 1)")
+    if t < 0:
+        t += n
+
+    return t
+
+class RSA:
+    prime_num_bits = 50
+    pub = 65537
+    prv = None
+    n = None
+    block_size = None
+
+    @staticmethod
+    def init(nbits):
+        RSA.prime_num_bits = nbits
+        p = generate_prime(RSA.prime_num_bits, e=RSA.pub)
+        q = generate_prime(RSA.prime_num_bits, e=RSA.pub)
+        RSA.n = p*q
+        phi_n = (p-1)*(q-1)
+        RSA.prv = get_inverse(RSA.pub, phi_n)
+        RSA.block_size = (2 * RSA.prime_num_bits) // 8
+
+    @staticmethod
+    def encrypt(msg:str):
+        res = []
+        for i in range(0, len(msg), RSA.block_size):
+            s = msg[i:min(i+RSA.block_size, len(msg))]
+            h = get_int_encoded(s)
+            g = exponent_mod(h, RSA.pub, RSA.n)
+            res += [g]
+
+        return res
+
+    @staticmethod
+    def decrypt(enc_msg:list[int]):
+        out = ""
+        for i in range(len(enc_msg)):
+            dec = get_str_decoded(exponent_mod(enc_msg[i], RSA.prv, RSA.n))
+            out += dec
+
+        return out
+```
+<br/><br/>
+Testing the RSA implementation as follows:
+<br/><br/>
+```python
+RSA.init(50)
+
+msg = """Elliptic curve cryptography (ECC) is a relatively newer form ofpublic key cryptography that provides more security per bit thanother forms of cryptography still being used today. We explorethe mathematical structure and operations of elliptic curves andhow those properties make curves suitable tools forcryptography. A brief historical context is given followed by thesafety of usage in production, as not all curves are free fromvulnerabilities. Next, we compare ECC with other popular formsof cryptography for both key exchange and digital signatures, interms of security and speed. Traditional applications of ECC,both theoretical and in-practice, are presented, including keyexchange for web browser usage and DNSSEC. We examinemultiple uses of ECC in a mobile context, including cellularphones and the Internet of Things. Modern applications ofcurves are explored, such as iris recognition, RFID, smart grid, aswell as an application for E-health. Finally, we discuss how ECCstacks up in a post-quantum cryptography world. """
+
+enc = RSA.encrypt(msg)
+dec = RSA.decrypt(enc)
+assert dec == msg, "Incorrect decryption!!!"
+```
+<br/><br/>
+Note the number of helper methods used in the above implementation. In most cryptographic algorithms, we have a lot of similar helper methods for various computational number theoretic applications. The RSA encryption is computed over blocks of messages because the number of bits to encode the full message might far exceed the number of bits in the modulus. Not saying this is the best method but it is one of the methods. Also, the public key `e` is a pre-chosen prime `65537`, which allows us to select the primes `p` and `q` such that the neither `p-1` nor `q-1` is divisible by `e`. We conclude our discussion on RSA here.
