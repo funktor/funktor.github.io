@@ -283,4 +283,13 @@ But the points P and Q may not always be distinct, for e.g. if the multiplier k=
 <br/><br/>
 ![ecc1](/docs/assets/ecc11.png)
 <br/><br/>
-To perform the multiplication kP for a constant k > 1, a double-and-add rule is followed. For e.g. if k=13, then we first find 2P=P+P, then 4P=2P+2P, then 8P=4P+4P, then 12P=8P+4P, then 13P=12P+P or we perform log(k) point additions to arrive at the final result. k is usually represented as binary for e.g. for k=13, we have 1101.
+To perform the multiplication `kP` for a constant `k > 1`, a double-and-add rule is followed. For e.g. if k=13, then we first find `2P=P+P`, then `4P=2P+2P`, then `8P=4P+4P`, then `12P=8P+4P`, then `13P=12P+P` or we perform `log(k)` point additions to arrive at the final result. In an alternative approach, k is represented as a binary for e.g. for k=13, we have `1101`. For each bit position i, we calculate `P(i)=2P(i-1)` and then add up `(((u(0)*P(0)+u(1)*P(1))+u(2)*P(2))+u(3)*P(3))` where u(i) is the bit value at position i.
+<br/><br/>
+```
+Starting from LSB:
+i=0: u(0)=1, P(0)=P, S=P(0)*u(0)=P(0)=P
+i=1: u(1)=0, P(1)=2P=P+P, S=S+P(1)*u(1)=S=P(0)=P
+i=2: u(2)=1, P(2)=4P=2P+2P, S=S+P(2)*u(2)=P(0)+P(2)=P+4P=5P
+i=3: u(3)=1, P(3)=8P=4P+4P, S=S+P(3)*u(3)=5P+8P=13P
+```
+<br/><br/>
