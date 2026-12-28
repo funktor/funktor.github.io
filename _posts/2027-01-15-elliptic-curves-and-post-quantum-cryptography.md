@@ -270,3 +270,12 @@ In elliptic curve cryptography, we define an elliptic curve over a prime field `
 Next, we generate a base point `P=(x,y)` over this curve. Assuming Alice and Bob are the two legitimate participants in the key exchange, Alice generates a secret multiplier `K(A)` and computes her public key `Q(A)=K(A).P` and similarly, Bob generates his secret key `K(B)` and computes his public key `Q(B)=K(B).P`. Once Q(A) and Q(B) are computed, both Alice and Bob computes a shared secret `Q=K(A).Q(B)=K(B).Q(A)`. 
 <br/><br/>
 All further encryption and decryption happens through these keys. But before implementing encryption/decryption for our earlier chat example, let's try to understand the maths behind these.
+<br/><br/>
+Multiplying a point P on an elliptic curve with some constant k, is not simply the product of the x and y coordinates with k respectively. Elliptic curves follow a 3-point rule i.e. given 2 distinct points P and Q on the curve, adding P+Q=R implies that a line passing through both P and Q will also intersect a 3rd point R on the curve since the curve is a cubic. Lower order curves do not have this property and higher orders are computationally complicated and thus elliptic curves are preferred.
+<br/><br/>
+![ecc1](/docs/assets/ecc9.png)
+<br/><br/>
+The 3rd point R is derived as follows:
+<br/><br/>
+![ecc1](/docs/assets/ecc10.png)
+<br/><br/>
