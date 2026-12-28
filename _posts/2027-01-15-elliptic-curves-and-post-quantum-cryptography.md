@@ -1,7 +1,7 @@
 ---
 layout: post
 title:  "Elliptic Curves and Post Quantum Cryptography"
-date:   2027-01-10 18:50:11 +0530
+date:   2027-01-15 18:50:11 +0530
 categories: math
 ---
 Recently there has been a lot of buzz around AI on the verge of cracking internet scale encryption algorithms which includes the likes of `RSA`, `Elliptic Curves` and even some post-quantum algorithms. But according to some cryptography experts, most of the advancement has been theoretical so far. In this post, I would diverge from the traditional ML algorithms into number theoretic maths and quantum computing for cryptography and explain the maths behind the sophisticated algorithms that powers the global security protocols and show how AI advancements pose a threat. To be more specific, we are going to deep dive into elliptic curve cryptography and post-quantum algorithms.
@@ -262,3 +262,11 @@ assert dec == msg, "Incorrect decryption!!!"
 ```
 <br/><br/>
 Note the number of helper methods used in the above implementation. In most cryptographic algorithms, we have a lot of similar helper methods for various computational number theoretic applications. The RSA encryption is computed over blocks of messages because the number of bits to encode the full message might far exceed the number of bits in the modulus. Not saying this is the best method but it is one of the methods. Also, the public key `e` is a pre-chosen prime `65537`, which allows us to select the primes `p` and `q` such that the neither `p-1` nor `q-1` is divisible by `e`. We conclude our discussion on RSA here.
+<br/><br/>
+In elliptic curve cryptography, we define an elliptic curve over a prime field `p` as follows:
+<br/><br/>
+![ecc1](/docs/assets/ecc7.png)
+<br/><br/>
+Next, we generate a base point `P=(x,y)` over this curve. Assuming Alice and Bob are the two legitimate participants in the key exchange, Alice generates a secret multiplier `K(A)` and computes her public key `Q(A)=K(A).P` and similarly, Bob generates his secret key `K(B)` and computes his public key `Q(B)=K(B).P`. Once Q(A) and Q(B) are computed, both Alice and Bob computes a shared secret `Q=K(A).Q(B)=K(B).Q(A)`. 
+<br/><br/>
+All further encryption and decryption happens through these keys. But before implementing encryption/decryption for our earlier chat example, let's try to understand the maths behind these.
