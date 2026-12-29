@@ -293,3 +293,4 @@ i=2: u(2)=1, P(2)=4P=2P+2P, S=S+P(2)*u(2)=P(0)+P(2)=P+4P=5P
 i=3: u(3)=1, P(3)=8P=4P+4P, S=S+P(3)*u(3)=5P+8P=13P
 ```
 <br/><br/>
+But note that for the two addition scenarios (`P+P` and `P+Q`), there are certain edge cases such as for `P+Q`, there could be situation where `x(P)=x(Q)` in which case, the slope becomes infinity (`y(P) != y(Q)`) and the secant line then cuts the 3rd point at infinity. Similarly, for `P+P`, if the y-coordinate is 0, the slope goes to infinity. 
