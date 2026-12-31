@@ -290,3 +290,147 @@ i=3: u(3)=1, P(3)=8P=4P+4P, S=S+P(3)*u(3)=5P+8P=13P
 ```
 <br/><br/>
 But note that for the two addition scenarios (`P+P` and `P+Q`), there are certain edge cases such as for `P+Q`, there could be situation where `x(P)=x(Q)` in which case, the slope becomes infinity (`y(P) != y(Q)`) and the secant line then cuts the 3rd point at infinity. Similarly, for `P+P`, if the y-coordinate is 0, the slope goes to infinity. Also, note that not all (x, y) pairs are valid because we need x and y to be integers and the elliptic curve equation implies that we must choose x s.t. `x^3+ax+b (mod p)` is a perfect square modulus p. For e.g. if p=17, a=2, b=2 and x=0, then `x^3+2x+2=2 (mod 17)`. Although 2 is not a perfect square, but if we choose y=6, then `y^2 (mod 17)=2`. Similarly, if x=1, then `x^3+2x+2=5 (mod 17)`, but it is not possible to find any integer y s.t. `y^2 (mod 17)=5`.
+<br/><br/>
+Implementing the above elliptic curve schemes as follows in Python:
+```python
+def check_quadratic_residue(x, p):
+    """
+    Check if there exists solution for y: y^2=x (mod p)
+    """
+    return exponent_mod(x, (p-1) >> 1, p) == 1
+
+def get_quadratic_residue(x, p):
+    """
+    Return valid solutions for y: y^2=x (mod p)
+    """
+    if p % 4 == 3:
+        d = exponent_mod(x, (p+1) >> 2, p)
+        return (d, p-d)
+    else:
+        # Tonelli-Shanks algorithm
+        q = p-1
+        s = 0
+        while q > 0:
+            if q % 2 == 0:
+                q = q >> 1
+                s += 1
+            else:
+                break
+
+        for z in range(2, p):
+            if exponent_mod(z, (p-1) >> 1, p) == p-1:
+                break
+
+        m = s
+        c = exponent_mod(z, q, p)
+        t = exponent_mod(x, q, p)
+        r = exponent_mod(x, (q+1) >> 1, p)
+
+        while True:
+            if t == 0:
+                return (0, p)
+            if t == 1:
+                return (r, p-r)
+
+            h = exponent_mod(t, 2, p)
+            for i in range(1, m):
+                if h == 1:
+                    break
+                h = exponent_mod(h, 2, p)
+
+            b = exponent_mod(c, 1 << (m-i-1), p)
+            m = i
+            c = exponent_mod(b, 2, p)
+            t = t*c % p
+            r = r*b % p
+
+class Curve:
+    a = 1
+    b = 4
+    p = 23
+
+    @staticmethod
+    def init(a, b, p):
+        Curve.a = a
+        Curve.b = b
+        Curve.p = p
+
+    @staticmethod
+    def eval(x):
+        return (x**3 + Curve.a*x + Curve.b) % Curve.p
+
+    @staticmethod
+    def grad(x):
+        return (3*x**2 + Curve.a) % Curve.p
+
+    @staticmethod
+    def double(u):
+        if u[1] == 0:
+            return None
+
+        m = (Curve.grad(u[0])*get_inverse(2*u[1] % Curve.p, Curve.p)) % Curve.p
+        x = (m*m - 2*u[0]) % Curve.p
+        y = (m*(x-u[0])+u[1]) % Curve.p
+        if x == Curve.p or y == 0:
+            return None
+
+        return (x, Curve.p-y)
+
+    @staticmethod
+    def add(u, v):
+        if u[0] == v[0]:
+            if u[1] == v[1]:
+                return Curve.double(u)
+            else:
+                return None
+
+        m = (((v[1]-u[1]) % Curve.p)*get_inverse((v[0]-u[0]) % Curve.p, Curve.p)) % Curve.p
+        x = (m*m - (u[0] + v[0])) % Curve.p
+        y = (m*(x-u[0])+u[1]) % Curve.p
+        if x == Curve.p or y == 0:
+            return None
+
+        return (x, Curve.p-y)
+
+    @staticmethod
+    def mul(k, u):
+        b = bin(k)[2:]
+        q = u
+        s = u
+        for i in range(len(b)-2, -1, -1):
+            q = Curve.double(q)
+            if q is None:
+                return None
+
+            if b[i] == '1':
+                s = Curve.add(s, q)
+
+            if s is None:
+                return None
+
+        return s
+
+    @staticmethod
+    def get_pairs():
+        pairs = []
+        for x in range(Curve.p):
+            y_2 = Curve.eval(x)
+            if check_quadratic_residue(y_2, Curve.p):
+                y1, y2 = get_quadratic_residue(y_2, Curve.p)
+                pairs += [(x, y1)]
+                pairs += [(x, y2)]
+
+        return pairs
+
+    @staticmethod
+    def get_order(u):
+        q = u
+        k = 1
+        while True:
+            q = Curve.add(q, u)
+            if q is None:
+                break
+            k += 1
+        return k
+```
+<br/><br/>
