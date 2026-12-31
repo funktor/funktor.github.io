@@ -273,15 +273,11 @@ All further encryption and decryption happens through these keys. But before imp
 <br/><br/>
 Multiplying a point P on an elliptic curve with some constant k, is not simply the product of the x and y coordinates with k respectively. Elliptic curves follow a 3-point rule i.e. given 2 distinct points P and Q on the curve, adding P+Q=R implies that a secant line passing through both P and Q will also intersect a 3rd point R on the curve since the curve is a cubic. Lower order curves do not have this property and higher orders are computationally expensive and thus elliptic curves are preferred.
 <br/><br/>
-![ecc1](/docs/assets/ecc9.png)
-<br/><br/>
-The 3rd point R is derived as follows:
-<br/><br/>
-![ecc1](/docs/assets/ecc10.png)
+![ecc1](/docs/assets/ecc14.png)
 <br/><br/>
 But the points P and Q may not always be distinct, for e.g. if the multiplier k=2, then we add P+P instead of P+Q. The line is now a tangent to the curve instead of secant line. The tangent line intersects the curve at one another point which is not the tangent. The slope of the line can be determined by taking the derivative as follows:
 <br/><br/>
-![ecc1](/docs/assets/ecc11.png)
+![ecc1](/docs/assets/ecc12.png)
 <br/><br/>
 To perform the multiplication `kP` for a constant `k > 1`, a double-and-add rule is followed. For e.g. if k=13, then we first find `2P=P+P`, then `4P=2P+2P`, then `8P=4P+4P`, then `12P=8P+4P`, then `13P=12P+P` or we perform `log(k)` point additions to arrive at the final result. In an alternative approach, k is represented as a binary for e.g. for k=13, we have `1101`. For each bit position i, we calculate `P(i)=2P(i-1)` and then add up `(((u(0)*P(0)+u(1)*P(1))+u(2)*P(2))+u(3)*P(3))` where u(i) is the bit value at position i.
 <br/><br/>
