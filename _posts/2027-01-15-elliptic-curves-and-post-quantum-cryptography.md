@@ -365,6 +365,9 @@ class Curve:
 
     @staticmethod
     def double(u):
+        """
+        Compute 2u (mod p).
+        """
         if u[1] == 0:
             return None
 
@@ -378,6 +381,9 @@ class Curve:
 
     @staticmethod
     def add(u, v):
+        """
+        Add points u and v on the curve. (u + v) (mod p)
+        """
         if u[0] == v[0]:
             if u[1] == v[1]:
                 return Curve.double(u)
@@ -393,25 +399,10 @@ class Curve:
         return (x, Curve.p-y)
 
     @staticmethod
-    def mul(k, u):
-        b = bin(k)[2:]
-        q = u
-        s = u
-        for i in range(len(b)-2, -1, -1):
-            q = Curve.double(q)
-            if q is None:
-                return None
-
-            if b[i] == '1':
-                s = Curve.add(s, q)
-
-            if s is None:
-                return None
-
-        return s
-
-    @staticmethod
     def get_pairs():
+        """
+        Get all valid (x, y) pairs on the curve.
+        """
         pairs = []
         for x in range(Curve.p):
             y_2 = Curve.eval(x)
@@ -424,13 +415,15 @@ class Curve:
 
     @staticmethod
     def get_order(u):
+        """
+        For a point u return the group order i.e maximum k s.t. ku (mod p) is a valid point on the curve.
+        """
         q = u
-        k = 1
-        while True:
-            q = Curve.add(q, u)
-            if q is None:
-                break
+        k = 0
+        while q is not None:
             k += 1
+            q = Curve.add(q, u)
+            
         return k
 ```
 <br/><br/>
