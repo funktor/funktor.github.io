@@ -427,3 +427,18 @@ class Curve:
         return k
 ```
 <br/><br/>
+
+TODO
+```
+1. Plot elliptic curve. 
+2. Time and space complexity of key generation, encryption/decryption etc.
+3. Discrete log problem and hardness of ECC compared to RSA.
+4. Attacks on ECC and AI based attacks on ECC.
+5. How to choose the curve and different conditions.
+6. How to choose prime.
+7. Industry scale curves and hardness of attacks.
+8. Number theoretic algorithms explanations - mod inverse, tonelli-shanks quadratic residue etc.
+9. AI and ML based attacks.
+10. Chat based message encryption/decryption using ECC and simulating attacks.
+11. Quantum algorithms and Post Quantum...
+```
