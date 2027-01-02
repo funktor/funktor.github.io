@@ -402,6 +402,27 @@ class Curve:
         return (x, Curve.p-y)
 
     @staticmethod
+    def mul(k, u):
+        """
+        Compute ku (mod p).
+        """
+        b = bin(k)[2:]
+        q = u
+        s = u
+        for i in range(len(b)-2, -1, -1):
+            q = Curve.double(q)
+            if q is None:
+                return None
+
+            if b[i] == '1':
+                s = Curve.add(s, q)
+
+            if s is None:
+                return None
+
+        return s
+
+    @staticmethod
     def get_pairs():
         """
         Get all valid (x, y) pairs on the curve.
