@@ -57,6 +57,7 @@ import random
 def sieve(n):
     """
     Generate prime numbers upto including n using Sieve of Eratosthenes approach.
+    Time complexity = O(nloglogn).
     """
     assert n >= 2, "sieve(n): n should be >= 2"
     prev = {}
@@ -83,10 +84,10 @@ def sieve(n):
 
     return primes
 
-
 def exponent_mod(b, m, n):
     """
-    Computes b^m mod n using divide and conquer.
+    Computes b^m (mod n) using divide and conquer.
+    Time complexity (bit operations) = O(logm(logn)^2)
     """
     if m == 0:
         return 1
@@ -97,7 +98,6 @@ def exponent_mod(b, m, n):
         else:
             a = exponent_mod(b, (m-1) >> 1, n)
             return (b*(((a % n) * (a % n)) % n)) % n
-
 
 def rabin_miller_test(p, k):
     """
@@ -455,14 +455,15 @@ class Curve:
 TODO
 ```
 1. Plot elliptic curve. 
-2. Time and space complexity of key generation, encryption/decryption etc.
-3. Discrete log problem and hardness of ECC compared to RSA.
-4. Attacks on ECC and AI based attacks on ECC.
-5. How to choose the curve and different conditions.
-6. How to choose prime.
-7. Industry scale curves and hardness of attacks.
-8. Number theoretic algorithms explanations - mod inverse, tonelli-shanks quadratic residue etc.
-9. AI and ML based attacks.
-10. Chat based message encryption/decryption using ECC and simulating attacks.
-11. Quantum algorithms and Post Quantum...
+2. RSA GNFS algorithm and time and space complexity.
+3. Time and space complexity of key generation, encryption/decryption etc.
+4. Discrete log problem and hardness of ECC compared to RSA.
+5. Attacks on ECC and AI based attacks on ECC.
+6. How to choose the curve and different conditions.
+7. How to choose prime.
+8. Industry scale curves and hardness of attacks.
+9. Number theoretic algorithms explanations - mod inverse, tonelli-shanks quadratic residue etc.
+10. AI and ML based attacks.
+11. Chat based message encryption/decryption using ECC and simulating attacks.
+12. Quantum algorithms and Post Quantum...
 ```
